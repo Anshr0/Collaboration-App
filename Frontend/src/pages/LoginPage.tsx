@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import axios from 'axios';
 import { authApi, userApi } from '../services/api';
 import type { LoginRequest } from '../types/auth';
 
@@ -53,8 +54,9 @@ const LoginPage: React.FC = () => {
       
       // Navigate to dashboard
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+    } catch (err) {
+      const message = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import Sidebar from '../components/layout/Sidebar';
 import CreateWorkspaceModal from '../components/workspace/CreateWorkspaceModal';
 import WorkspaceCard from '../components/workspace/WorkspaceCard';
 import { workspaceApi } from '../services/workspaceApi';
 import { userApi } from '../services/api';
 import type { Workspace } from '../types/workspace';
+import type { User } from '../types/auth';
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -14,7 +16,7 @@ const DashboardPage: React.FC = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   // Load current user
   useEffect(() => {
@@ -33,7 +35,7 @@ const DashboardPage: React.FC = () => {
           const user = JSON.parse(userStr);
           setCurrentUser(user);
           return;
-        } catch (e) {
+        } catch {
           // Failed to parse user from localStorage
         }
       }
@@ -43,7 +45,7 @@ const DashboardPage: React.FC = () => {
         const user = await userApi.getCurrentUserFromAPI();
         setCurrentUser(user);
         localStorage.setItem('user', JSON.stringify(user));
-      } catch (e) {
+      } catch {
         navigate('/login');
       }
     };
@@ -66,7 +68,7 @@ const DashboardPage: React.FC = () => {
       setWorkspaces(data);
       // Show most recent 6 workspaces
       setRecentWorkspaces(data.slice(0, 6));
-    } catch (err: any) {
+    } catch {
       setError('Failed to load workspaces');
     } finally {
       setIsLoading(false);
@@ -85,8 +87,10 @@ const DashboardPage: React.FC = () => {
     try {
       await workspaceApi.deleteWorkspace(workspaceId);
       loadWorkspaces();
-    } catch (err: any) {
-      alert('Failed to delete workspace: ' + (err.response?.data?.message || err.message));
+    } catch (err) {
+      const responseMessage = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      const fallbackMessage = err instanceof Error ? err.message : 'Unknown error';
+      alert('Failed to delete workspace: ' + (responseMessage || fallbackMessage));
     }
   };
 

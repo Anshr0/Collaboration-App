@@ -8,7 +8,9 @@ import Highlight from '@tiptap/extension-highlight';
 // import { CollaborationCursor } from '@tiptap/extension-collaboration-cursor'; // Temporarily disabled due to awareness issues
 import * as Y from 'yjs';
 import { Client } from '@stomp/stompjs';
+import type { StompSubscription } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
+import type { Editor } from '@tiptap/core';
 import { documentApi } from '../../services/documentApi';
 import type { DocumentCollaborationState } from '../../types/document';
 
@@ -34,8 +36,8 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
     onlineUsers: []
   });
 
-  const editorRef = useRef<any>(null);
-  const subscriptionsRef = useRef<any[]>([]);
+  const editorRef = useRef<Editor | null>(null);
+  const subscriptionsRef = useRef<StompSubscription[]>([]);
   const [pendingContent, setPendingContent] = useState<string | null>(null);
   const isApplyingRemoteUpdate = useRef(false);
   const [isEditorReady, setIsEditorReady] = useState(false);
@@ -70,7 +72,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
     setCollaborationState(prev => ({ ...prev, isLoading: true, error: null }));
 
     let client: Client | null = null;
-    let updateHandler: ((update: Uint8Array, origin: any) => void) | null = null;
+    const updateHandler: ((update: Uint8Array, origin: unknown) => void) | null = null;
 
     const initializeConnection = async () => {
       try {
@@ -104,7 +106,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
             documentField.insert(0, 'Welcome to your collaborative document! Start typing to see real-time collaboration in action.');
             setPendingContent('<p>Welcome to your collaborative document! Start typing to see real-time collaboration in action.</p>');
           }
-        } catch (docError: any) {
+        } catch {
           // Add fallback content to the 'editor-content' field (matching Collaboration extension)
           const documentField = ydoc.getText('editor-content');
           if (documentField.length === 0) {
@@ -124,7 +126,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           if (!healthCheck.ok && healthCheck.status !== 401) {
             throw new Error(`Backend not reachable (HTTP ${healthCheck.status})`);
           }
-        } catch (healthError) {
+        } catch {
           throw new Error('Backend server not reachable - please ensure it\'s running on port 8080');
         }
 
@@ -144,11 +146,11 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           // SockJS connection opened
         };
         
-        socket.onclose = (event) => {
+        socket.onclose = () => {
           // SockJS connection closed
         };
-        
-        socket.onerror = (error) => {
+
+        socket.onerror = () => {
           // SockJS connection error
         };
 
@@ -165,7 +167,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           reconnectDelay: 5000,
           heartbeatIncoming: 4000,
           heartbeatOutgoing: 4000,
-          onStompError: (frame) => {
+          onStompError: () => {
             // STOMP Error
           }
         });
@@ -184,10 +186,10 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           }
         }, 10000); // 10 second timeout
 
-        client.onConnect = (frame) => {
+        client.onConnect = () => {
           clearTimeout(connectionTimeout);
-          
-          setCollaborationState(prev => ({ 
+
+          setCollaborationState(prev => ({
             ...prev, 
             isConnected: true, 
             isLoading: false, 
@@ -208,7 +210,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           }));
         };
 
-        client.onWebSocketError = (error) => {
+        client.onWebSocketError = () => {
           clearTimeout(connectionTimeout);
           setCollaborationState(prev => ({ 
             ...prev, 
@@ -290,12 +292,12 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
                 isApplyingRemoteUpdate.current = false;
               }, 100);
               
-            } catch (error) {
+            } catch {
               isApplyingRemoteUpdate.current = false;
             }
           }
         }
-      } catch (error) {
+      } catch {
         // Error processing HTML content update
       }
     });
@@ -342,26 +344,27 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
         return;
       }
       
-      // Debounce updates to avoid too many WebSocket messages  
+      // Debounce updates to avoid too many WebSocket messages
       const currentStompClient = stompClient;
       if (currentStompClient?.active && ydoc) {
-        clearTimeout((window as any).updateTimeout);
-        (window as any).updateTimeout = setTimeout(() => {
+        const win = window as unknown as { updateTimeout?: ReturnType<typeof setTimeout> };
+        clearTimeout(win.updateTimeout);
+        win.updateTimeout = setTimeout(() => {
           const htmlContent = editor.getHTML();
-          
+
           // Create a simple update message with the HTML content
           const message = {
             documentId: documentId,
             content: htmlContent,
             timestamp: new Date().toISOString()
           };
-          
+
           try {
             currentStompClient.publish({
               destination: `/app/document/${documentId}/edit-html`,
               body: JSON.stringify(message)
             });
-          } catch (error) {
+          } catch {
             // Failed to send HTML update
           }
         }, 300); // Reduced debounce to 300ms for faster updates
@@ -384,9 +387,6 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
     }
 
     try {
-      // Get the current editor content
-      const editorContent = editor.getHTML();
-      
       if (stompClient?.connected) {
         // Create a temporary Yjs document with the current editor content
         const tempDoc = new Y.Doc();
@@ -413,7 +413,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
       }
       
       onSave?.();
-    } catch (error) {
+    } catch {
       // Failed to save document
     }
   }, [stompClient, documentId, onSave, editor]);

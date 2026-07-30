@@ -1,0 +1,74 @@
+name: CI
+
+# Run on every push and PR targeting main, so regressions are caught before merge/deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# If a new commit lands on the same branch/PR while a run is in progress, cancel the
+# stale run instead of letting it finish — saves runner minutes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Lint, type-check, and build the React/Vite frontend.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: Frontend/package-lock.json
+
+      # `npm ci` installs exactly what's in package-lock.json (faster & more reproducible than `npm install`)
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # `tsc -b` (part of the build script) type-checks the project; vite build then bundles it.
+      # A failure here means the app doesn't compile.
+      - name: Type-check and build
+        run: npm run build
+
+  # Run the Spring Boot backend's JUnit/MockMvc test suite.
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      # Dummy test-only values — the "test" Spring profile (application-test.properties)
+      # uses an in-memory H2 database and needs these to build a valid JWT signer at startup.
+      # Must be base64 (jjwt decodes it into HMAC key bytes) — this decodes to
+      # "secret-key-that-is-long-enough-for-HS256", same value used in local dev's test config.
+      TEST_JWT_SECRET_KEY: ${{ secrets.TEST_JWT_SECRET_KEY }}
+      JWT_EXPIRATION_TIME: ${{ secrets.JWT_EXPIRATION_TIME }}
+      REFRESH_TOKEN_EXPIRATION_TIME: ${{ secrets.REFRESH_TOKEN_EXPIRATION_TIME }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # -B (batch mode) suppresses interactive Maven output, which is noisy in CI logs.
+      # `mvnw test` compiles the app and runs the JUnit test suite against H2.
+      - name: Run backend tests
+        run: ./mvnw -B test

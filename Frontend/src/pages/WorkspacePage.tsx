@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { workspaceApi } from '../services/workspaceApi';
 import { userApi } from '../services/api';
 import type { Workspace, WorkspaceMember } from '../types/workspace';
 import type { Document } from '../types/document';
+import type { User } from '../types/auth';
 import MembersList from '../components/workspace/MembersList';
 import InviteUserModal from '../components/workspace/InviteUserModal';
 import ChatRoom from '../components/workspace/ChatRoom';
@@ -19,7 +21,7 @@ const WorkspacePage = () => {
   const [error, setError] = useState<string | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showCreateDocumentModal, setShowCreateDocumentModal] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<'documents' | 'chat'>('documents');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -40,7 +42,7 @@ const WorkspacePage = () => {
           const user = JSON.parse(userStr);
           setCurrentUser(user);
           return;
-        } catch (e) {
+        } catch {
           // Failed to parse user from localStorage
         }
       }
@@ -50,7 +52,7 @@ const WorkspacePage = () => {
         const user = await userApi.getCurrentUserFromAPI();
         setCurrentUser(user);
         localStorage.setItem('user', JSON.stringify(user));
-      } catch (e) {
+      } catch {
         navigate('/login');
       }
     };
@@ -132,12 +134,16 @@ const WorkspacePage = () => {
         
         setWorkspace(workspaceData);
         setMembers(membersData);
-      } catch (err: any) {
-        setError(err.response?.data?.message || 'Failed to load workspace');
-        
-        // If workspace not found or access denied, redirect to dashboard
-        if (err.response?.status === 404 || err.response?.status === 403) {
-          navigate('/dashboard');
+      } catch (err) {
+        if (axios.isAxiosError<{ message?: string }>(err)) {
+          setError(err.response?.data?.message || 'Failed to load workspace');
+
+          // If workspace not found or access denied, redirect to dashboard
+          if (err.response?.status === 404 || err.response?.status === 403) {
+            navigate('/dashboard');
+          }
+        } else {
+          setError('Failed to load workspace');
         }
       } finally {
         setLoading(false);
@@ -152,7 +158,7 @@ const WorkspacePage = () => {
     try {
       const updatedMembers = await workspaceApi.getWorkspaceMembers(parseInt(id!));
       setMembers(updatedMembers);
-    } catch (err) {
+    } catch {
       // Error refreshing members
     }
   };
@@ -163,8 +169,9 @@ const WorkspacePage = () => {
       // Refresh members list
       const updatedMembers = await workspaceApi.getWorkspaceMembers(parseInt(id!));
       setMembers(updatedMembers);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to update member role');
+    } catch (err) {
+      const message = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Failed to update member role');
     }
   };
 
@@ -174,8 +181,9 @@ const WorkspacePage = () => {
       // Refresh members list
       const updatedMembers = await workspaceApi.getWorkspaceMembers(parseInt(id!));
       setMembers(updatedMembers);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to remove member');
+    } catch (err) {
+      const message = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Failed to remove member');
     }
   };
 

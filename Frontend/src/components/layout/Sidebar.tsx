@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { workspaceApi } from '../../services/workspaceApi';
 import type { Workspace } from '../../types/workspace';
+import type { User } from '../../types/auth';
 
 interface SidebarProps {
-  currentUser?: any; // We'll replace this with proper User type later
+  currentUser?: User | null;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ currentUser }) => {
@@ -24,7 +25,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser }) => {
       setError(null);
       const data = await workspaceApi.getAllWorkspaces();
       setWorkspaces(data);
-    } catch (err: any) {
+    } catch (err) {
       setError('Failed to load workspaces');
       console.error('Error loading workspaces:', err);
     } finally {
@@ -42,7 +43,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser }) => {
     try {
       const data = await workspaceApi.searchWorkspaces(query);
       setWorkspaces(data);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error searching workspaces:', err);
     }
   };
@@ -68,7 +69,7 @@ const Sidebar: React.FC<SidebarProps> = ({ currentUser }) => {
         const { clearWebSocketServiceInstance } = await import('../../services/websocketService');
         clearWebSocketServiceInstance();
         console.log('✅ Manual WebSocket cache clearing completed');
-      } catch (e) {
+      } catch {
         console.log('WebSocket service not available during logout');
       }
       

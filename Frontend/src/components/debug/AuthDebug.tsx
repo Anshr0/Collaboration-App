@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { userApi } from '../../services/api';
 
 const AuthDebug = () => {
-  const [debugInfo, setDebugInfo] = useState<any>({});
+  const [debugInfo, setDebugInfo] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     const gatherDebugInfo = async () => {
@@ -15,7 +15,7 @@ const AuthDebug = () => {
       
       try {
         userFromStorage = userStr ? JSON.parse(userStr) : null;
-      } catch (e) {
+      } catch {
         userFromStorage = { error: 'Failed to parse user from localStorage' };
       }
       

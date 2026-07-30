@@ -6,12 +6,22 @@ import { workspaceApi } from '../services/workspaceApi';
 import type { Document } from '../types/document';
 import type { WorkspaceMember } from '../types/workspace';
 
+interface WorkspaceInfo {
+  id: number;
+  name: string;
+  owner?: {
+    id: number;
+    firstName?: string;
+    lastName?: string;
+  };
+}
+
 const DocumentPage: React.FC = () => {
   const { workspaceId, documentId } = useParams<{ workspaceId: string; documentId: string }>();
   const navigate = useNavigate();
-  
+
   const [document, setDocument] = useState<Document | null>(null);
-  const [workspace, setWorkspace] = useState<any>(null);
+  const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
   const [userRole, setUserRole] = useState<'OWNER' | 'EDITOR' | 'VIEWER' | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

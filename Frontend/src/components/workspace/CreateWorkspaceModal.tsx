@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { workspaceApi } from '../../services/workspaceApi';
 import type { CreateWorkspaceRequest } from '../../types/workspace';
 
@@ -39,8 +40,9 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
       
       // Navigate to the newly created workspace
       navigate(`/workspace/${createdWorkspace.id}`);
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Failed to create workspace');
+    } catch (err) {
+      const message = axios.isAxiosError<{ message?: string }>(err) ? err.response?.data?.message : undefined;
+      setError(message || 'Failed to create workspace');
     } finally {
       setIsLoading(false);
     }

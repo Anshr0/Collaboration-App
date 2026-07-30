@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import axios from 'axios';
 import { workspaceApi } from '../../services/workspaceApi';
 
 interface InviteUserModalProps {
@@ -33,24 +34,31 @@ const InviteUserModal = ({ workspaceId, onClose, onInviteSuccess }: InviteUserMo
         onInviteSuccess();
         onClose();
       }, 1500);
-    } catch (err: any) {
-      if (err.response?.status === 404) {
-        setError('User not found. Please check the username or email.');
-      } else if (err.response?.status === 403) {
-        setError('Only workspace owners can invite users.');
-      } else if (err.response?.status === 409) {
-        setError('User is already a member of this workspace.');
-      } else if (err.response?.status === 400) {
-        // Backend now returns meaningful error messages as strings
-        const errorMessage = typeof err.response?.data === 'string' 
-          ? err.response.data 
-          : err.response?.data?.message || 'Invalid invitation data.';
-        setError(errorMessage);
+    } catch (err) {
+      if (axios.isAxiosError<string | { message?: string }>(err)) {
+        const status = err.response?.status;
+        const data = err.response?.data;
+
+        if (status === 404) {
+          setError('User not found. Please check the username or email.');
+        } else if (status === 403) {
+          setError('Only workspace owners can invite users.');
+        } else if (status === 409) {
+          setError('User is already a member of this workspace.');
+        } else if (status === 400) {
+          // Backend now returns meaningful error messages as strings
+          const errorMessage = typeof data === 'string'
+            ? data
+            : data?.message || 'Invalid invitation data.';
+          setError(errorMessage);
+        } else {
+          const errorMessage = typeof data === 'string'
+            ? data
+            : data?.message || 'Failed to send invitation. Please try again.';
+          setError(errorMessage);
+        }
       } else {
-        const errorMessage = typeof err.response?.data === 'string' 
-          ? err.response.data 
-          : err.response?.data?.message || 'Failed to send invitation. Please try again.';
-        setError(errorMessage);
+        setError('Failed to send invitation. Please try again.');
       }
     } finally {
       setLoading(false);

@@ -3,12 +3,13 @@ import type { StompSubscription } from '@stomp/stompjs';
 import type { ChatMessage, ChatMessageDto } from '../types/chat';
 
 // Polyfill for SockJS compatibility
-if (typeof (globalThis as any).global === 'undefined') {
-  (globalThis as any).global = globalThis;
+if (typeof (globalThis as unknown as { global?: unknown }).global === 'undefined') {
+  (globalThis as unknown as { global?: unknown }).global = globalThis;
 }
 
 // Dynamic import for SockJS to avoid global issues during module loading
-let SockJS: any = null;
+type SockJSConstructor = typeof import('sockjs-client');
+let SockJS: SockJSConstructor | null = null;
 
 export class WebSocketService {
   private client: Client | null = null;
@@ -17,7 +18,7 @@ export class WebSocketService {
   private connectionPromise: Promise<void> | null = null;
   private workspaceId: number | null = null;
   private messageCallbacks: ((message: ChatMessage) => void)[] = [];
-  private statusCallbacks: ((status: any) => void)[] = [];
+  private statusCallbacks: ((status: unknown) => void)[] = [];
   private connectionCallbacks: ((connected: boolean) => void)[] = [];
   private subscriptions: StompSubscription[] = []; // Track active subscriptions
   private lastToken: string | null = null; // Track token changes for user switches
@@ -60,6 +61,9 @@ export class WebSocketService {
       // Use SockJS with JWT token in URL (SockJS doesn't support custom headers reliably)
       this.client = new Client({
         webSocketFactory: () => {
+          if (!SockJS) {
+            throw new Error('SockJS not initialized');
+          }
           const sockjsUrl = `http://localhost:8080/ws-chat?token=${encodeURIComponent(token || '')}`;
           return new SockJS(sockjsUrl);
         },
@@ -74,7 +78,7 @@ export class WebSocketService {
         heartbeatOutgoing: 0,
       });
 
-      this.client.onConnect = (frame) => {
+      this.client.onConnect = () => {
         this.connected = true;
         this.notifyConnectionCallbacks(true);
       };
@@ -84,21 +88,21 @@ export class WebSocketService {
         this.notifyConnectionCallbacks(false);
       };
 
-      this.client.onStompError = (frame) => {
+      this.client.onStompError = () => {
         this.connected = false;
         this.notifyConnectionCallbacks(false);
       };
 
-      this.client.onWebSocketError = (event) => {
+      this.client.onWebSocketError = () => {
         this.connected = false;
         this.notifyConnectionCallbacks(false);
       };
 
-      this.client.onWebSocketClose = (event) => {
+      this.client.onWebSocketClose = () => {
         this.connected = false;
         this.notifyConnectionCallbacks(false);
       };
-    } catch (error) {
+    } catch {
       // Error initializing WebSocket client
     }
   }
@@ -121,74 +125,76 @@ export class WebSocketService {
     }
 
     // Create new connection promise
-    this.connectionPromise = new Promise(async (resolve, reject) => {
-      try {
-        this.isConnecting = true;
+    this.connectionPromise = new Promise((resolve, reject) => {
+      const run = async () => {
+        try {
+          this.isConnecting = true;
 
-        // Reset client if it's in a bad state
-        if (this.client && this.client.active) {
-          this.client.deactivate();
-          this.client = null;
-        }
+          // Reset client if it's in a bad state
+          if (this.client && this.client.active) {
+            this.client.deactivate();
+            this.client = null;
+          }
 
-        // Initialize fresh client
-        await this.initializeClient();
+          // Initialize fresh client
+          await this.initializeClient();
 
-        const token = localStorage.getItem('accessToken');
+          // Update auth header with current token
+          if (this.client) {
+            this.client.connectHeaders = {
+              // Authorization header if needed
+            };
+          }
 
-        // Update auth header with current token
-        if (this.client) {
-          this.client.connectHeaders = {
-            // Authorization header if needed
+          // Set up connection timeout
+          const connectionTimeout = setTimeout(() => {
+            this.isConnecting = false;
+            this.connectionPromise = null;
+            this.notifyConnectionCallbacks(false);
+            reject(new Error('Connection timeout'));
+          }, 30000); // Increased to 30 second timeout
+
+          const connectCallback = () => {
+            clearTimeout(connectionTimeout);
+            this.isConnecting = false;
+            this.connectionPromise = null;
+            this.connected = true;
+            this.notifyConnectionCallbacks(true);
+            resolve();
           };
-        }
 
-        // Set up connection timeout
-        const connectionTimeout = setTimeout(() => {
+          const errorCallback = (error: unknown) => {
+            clearTimeout(connectionTimeout);
+            this.isConnecting = false;
+            this.connectionPromise = null;
+            this.connected = false;
+            this.notifyConnectionCallbacks(false);
+            reject(error);
+          };
+
+          // Set up one-time connection callbacks before activation
+          const originalOnConnect = this.client?.onConnect;
+          this.client!.onConnect = (frame) => {
+            originalOnConnect?.(frame);
+            connectCallback();
+          };
+
+          const originalOnStompError = this.client?.onStompError;
+          this.client!.onStompError = (frame) => {
+            originalOnStompError?.(frame);
+            errorCallback(frame);
+          };
+
+          this.client?.activate();
+
+        } catch (error) {
           this.isConnecting = false;
           this.connectionPromise = null;
-          this.notifyConnectionCallbacks(false);
-          reject(new Error('Connection timeout'));
-        }, 30000); // Increased to 30 second timeout
-
-        const connectCallback = () => {
-          clearTimeout(connectionTimeout);
-          this.isConnecting = false;
-          this.connectionPromise = null;
-          this.connected = true;
-          this.notifyConnectionCallbacks(true);
-          resolve();
-        };
-
-        const errorCallback = (error: any) => {
-          clearTimeout(connectionTimeout);
-          this.isConnecting = false;
-          this.connectionPromise = null;
-          this.connected = false;
-          this.notifyConnectionCallbacks(false);
           reject(error);
-        };
+        }
+      };
 
-        // Set up one-time connection callbacks before activation
-        const originalOnConnect = this.client?.onConnect;
-        this.client!.onConnect = (frame) => {
-          originalOnConnect?.(frame);
-          connectCallback();
-        };
-
-        const originalOnStompError = this.client?.onStompError;
-        this.client!.onStompError = (frame) => {
-          originalOnStompError?.(frame);
-          errorCallback(frame);
-        };
-
-        this.client?.activate();
-        
-      } catch (error) {
-        this.isConnecting = false;
-        this.connectionPromise = null;
-        reject(error);
-      }
+      void run();
     });
 
     return this.connectionPromise;
@@ -201,7 +207,7 @@ export class WebSocketService {
     if (this.client) {
       try {
         this.client.deactivate();
-      } catch (error) {
+      } catch {
         // Error deactivating client
       }
       this.client = null;
@@ -234,7 +240,7 @@ export class WebSocketService {
       try {
         const chatMessage: ChatMessage = JSON.parse(message.body);
         this.notifyMessageCallbacks(chatMessage);
-      } catch (error) {
+      } catch {
         // Failed to parse message
       }
     });
@@ -245,14 +251,14 @@ export class WebSocketService {
       try {
         const statusUpdate = JSON.parse(message.body);
         this.notifyStatusCallbacks(statusUpdate);
-      } catch (error) {
+      } catch {
         // Error parsing status update
       }
     });
     this.subscriptions.push(statusSub);
 
     // Subscribe to error messages
-    const errorSub = this.client.subscribe('/user/queue/errors', (message) => {
+    const errorSub = this.client.subscribe('/user/queue/errors', () => {
       // Error received
     });
     this.subscriptions.push(errorSub);
@@ -268,7 +274,7 @@ export class WebSocketService {
     this.subscriptions.forEach((subscription) => {
       try {
         subscription.unsubscribe();
-      } catch (error) {
+      } catch {
         // Failed to unsubscribe
       }
     });
@@ -316,7 +322,7 @@ export class WebSocketService {
     };
   }
 
-  onStatus(callback: (status: any) => void): () => void {
+  onStatus(callback: (status: unknown) => void): () => void {
     // Remove any existing identical callbacks to prevent duplicates
     const existingIndex = this.statusCallbacks.indexOf(callback);
     if (existingIndex > -1) {
@@ -357,17 +363,17 @@ export class WebSocketService {
     this.messageCallbacks.forEach(callback => {
       try {
         callback(message);
-      } catch (error) {
+      } catch {
         // Error in message callback
       }
     });
   }
 
-  private notifyStatusCallbacks(status: any): void {
+  private notifyStatusCallbacks(status: unknown): void {
     this.statusCallbacks.forEach(callback => {
       try {
         callback(status);
-      } catch (error) {
+      } catch {
         // Error in status callback
       }
     });
@@ -377,7 +383,7 @@ export class WebSocketService {
     this.connectionCallbacks.forEach(callback => {
       try {
         callback(connected);
-      } catch (error) {
+      } catch {
         // Error in connection callback
       }
     });

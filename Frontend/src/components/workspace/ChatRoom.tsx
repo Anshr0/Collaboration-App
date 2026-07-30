@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { ChatMessage } from '../../types/chat';
+import type { User } from '../../types/auth';
 
 // Lazy import WebSocket service to prevent initialization issues
 const getWebSocketService = async () => {
   try {
     const { webSocketService } = await import('../../services/websocketService');
     return webSocketService;
-  } catch (error) {
+  } catch {
     return null;
   }
 };
@@ -15,14 +16,14 @@ const getChatApi = async () => {
   try {
     const { chatApi } = await import('../../services/chatApi');
     return chatApi;
-  } catch (error) {
+  } catch {
     return null;
   }
 };
 
 interface ChatRoomProps {
   workspaceId: number;
-  currentUser: any;
+  currentUser: User;
   isVisible: boolean;
 }
 
@@ -69,7 +70,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ workspaceId, currentUser, isVisible
           try {
             const existingMessages = await chatApiService.getMessages(workspaceId);
             setMessages(existingMessages);
-          } catch (err) {
+          } catch {
             // Failed to load messages, continue with WebSocket connection
           }
         }
@@ -103,14 +104,15 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ workspaceId, currentUser, isVisible
             }
           });
 
-          unsubscribeStatus = webSocketServiceInstance.onStatus((status: any) => {
+          unsubscribeStatus = webSocketServiceInstance.onStatus(() => {
             // Handle join/leave notifications
           });
         }
 
         setIsLoading(false);
-      } catch (err: any) {
-        setError(`Failed to load chat: ${err.message || 'Please try again.'}`);
+      } catch (err) {
+        const message = err instanceof Error && err.message ? err.message : 'Please try again.';
+        setError(`Failed to load chat: ${message}`);
         setIsLoading(false);
       } finally {
         setIsConnecting(false);
@@ -149,7 +151,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ workspaceId, currentUser, isVisible
       } else {
         setError('WebSocket service not available');
       }
-    } catch (err: any) {
+    } catch {
       setError('Failed to send message. Please try again.');
     }
   };

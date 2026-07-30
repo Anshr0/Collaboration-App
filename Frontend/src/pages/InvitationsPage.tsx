@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import Sidebar from '../components/layout/Sidebar';
 import { workspaceApi } from '../services/workspaceApi';
 import { userApi } from '../services/api';
@@ -31,7 +32,7 @@ const InvitationsPage: React.FC = () => {
       const user = await userApi.getCurrentUserFromAPI();
       setCurrentUser(user);
       loadInvitations(user.id);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to get current user:', err);
       setError('Failed to load user information');
       setIsLoading(false);
@@ -44,7 +45,7 @@ const InvitationsPage: React.FC = () => {
       setError(null);
       const data = await workspaceApi.getPendingInvitations(userId);
       setInvitations(data);
-    } catch (err: any) {
+    } catch (err) {
       setError('Failed to load invitations');
       console.error('Error loading invitations:', err);
     } finally {
@@ -59,10 +60,14 @@ const InvitationsPage: React.FC = () => {
       if (currentUser) {
         loadInvitations(currentUser.id); // Refresh the list
       }
-    } catch (err: any) {
-      const errorMessage = typeof err.response?.data === 'string' 
-        ? err.response.data 
-        : err.response?.data?.message || err.message;
+    } catch (err) {
+      let errorMessage: string;
+      if (axios.isAxiosError<string | { message?: string }>(err)) {
+        const data = err.response?.data;
+        errorMessage = typeof data === 'string' ? data : data?.message || err.message;
+      } else {
+        errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      }
       alert('Failed to accept invitation: ' + errorMessage);
     } finally {
       setProcessingIds(prev => {
@@ -80,10 +85,14 @@ const InvitationsPage: React.FC = () => {
       if (currentUser) {
         loadInvitations(currentUser.id); // Refresh the list
       }
-    } catch (err: any) {
-      const errorMessage = typeof err.response?.data === 'string' 
-        ? err.response.data 
-        : err.response?.data?.message || err.message;
+    } catch (err) {
+      let errorMessage: string;
+      if (axios.isAxiosError<string | { message?: string }>(err)) {
+        const data = err.response?.data;
+        errorMessage = typeof data === 'string' ? data : data?.message || err.message;
+      } else {
+        errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      }
       alert('Failed to decline invitation: ' + errorMessage);
     } finally {
       setProcessingIds(prev => {

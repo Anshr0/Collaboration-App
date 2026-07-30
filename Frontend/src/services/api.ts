@@ -38,7 +38,7 @@ api.interceptors.response.use(
           // Retry original request
           error.config.headers.Authorization = `Bearer ${accessToken}`;
           return axios.request(error.config);
-        } catch (refreshError) {
+        } catch {
         // Refresh failed, logout user
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
@@ -48,7 +48,7 @@ api.interceptors.response.use(
         try {
           const { clearWebSocketServiceInstance } = await import('./websocketService');
           clearWebSocketServiceInstance();
-        } catch (e) {
+        } catch {
           console.log('WebSocket service not available during logout');
         }
         

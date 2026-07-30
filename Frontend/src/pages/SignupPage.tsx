@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { authApi, userApi } from '../services/api';
 import type { RegisterRequest } from '../types/auth';
 
@@ -74,18 +75,21 @@ const SignupPage: React.FC = () => {
       
       // Navigate to dashboard
       navigate('/dashboard');
-    } catch (err: any) {
-      
-      if (err.response?.status === 409) {
-        setError('Username already exists. Please choose a different one.');
-      } else if (err.response?.status === 400) {
-        setError('Invalid registration data. Please check your inputs.');
-      } else if (err.response?.status === 500) {
-        setError('Server error. Please try again later.');
-      } else if (err.code === 'NETWORK_ERROR' || !err.response) {
-        setError('Cannot connect to server. Please check if the backend is running.');
+    } catch (err) {
+      if (axios.isAxiosError<{ message?: string }>(err)) {
+        if (err.response?.status === 409) {
+          setError('Username already exists. Please choose a different one.');
+        } else if (err.response?.status === 400) {
+          setError('Invalid registration data. Please check your inputs.');
+        } else if (err.response?.status === 500) {
+          setError('Server error. Please try again later.');
+        } else if (err.code === 'NETWORK_ERROR' || !err.response) {
+          setError('Cannot connect to server. Please check if the backend is running.');
+        } else {
+          setError(err.response?.data?.message || `Registration failed: ${err.message}`);
+        }
       } else {
-        setError(err.response?.data?.message || `Registration failed: ${err.message}`);
+        setError('Registration failed. Please try again.');
       }
     } finally {
       setIsLoading(false);
