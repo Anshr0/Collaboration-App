@@ -8,6 +8,7 @@ import com.example.Collaboration.App.repository.UserRepository;
 import com.example.Collaboration.App.service.JwtService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import java.io.IOException;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -22,6 +23,9 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final TokenRepository tokenRepository;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     public OAuth2SuccessHandler(JwtService jwtService, UserRepository userRepository, TokenRepository tokenRepository) {
         this.jwtService = jwtService;
@@ -47,8 +51,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         tokenRepository.save(refreshTokenEntity);
 
         // Redirect to frontend with tokens
-        String redirectUrl = String.format("http://localhost:5173/oauth2/callback?access_token=%s&refresh_token=%s", 
-                                          jwtToken, refreshToken);
+        String redirectUrl = String.format("%s/oauth2/callback?access_token=%s&refresh_token=%s",
+                                          frontendUrl, jwtToken, refreshToken);
         response.sendRedirect(redirectUrl);
     }
 

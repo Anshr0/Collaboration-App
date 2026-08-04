@@ -1,5 +1,6 @@
 package com.example.Collaboration.App.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -14,7 +15,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final WebSocketAuthInterceptor webSocketAuthInterceptor;
     private final WebSocketHandshakeInterceptor webSocketHandshakeInterceptor;
 
-    public WebSocketConfig(WebSocketAuthInterceptor webSocketAuthInterceptor, 
+    @Value("${app.ws.allowed-origin-patterns}")
+    private String allowedOriginPatterns;
+
+    public WebSocketConfig(WebSocketAuthInterceptor webSocketAuthInterceptor,
                           WebSocketHandshakeInterceptor webSocketHandshakeInterceptor) {
         this.webSocketAuthInterceptor = webSocketAuthInterceptor;
         this.webSocketHandshakeInterceptor = webSocketHandshakeInterceptor;
@@ -22,13 +26,15 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
+        String[] originPatterns = allowedOriginPatterns.split(",");
+
         registry.addEndpoint("/ws-chat")
-                .setAllowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*")  // Allow any localhost port
+                .setAllowedOriginPatterns(originPatterns)
                 .addInterceptors(webSocketHandshakeInterceptor)
                 .withSockJS();
-                
+
         registry.addEndpoint("/ws-document")
-                .setAllowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*")  // Allow any localhost port
+                .setAllowedOriginPatterns(originPatterns)
                 .addInterceptors(webSocketHandshakeInterceptor)
                 .withSockJS();
     }

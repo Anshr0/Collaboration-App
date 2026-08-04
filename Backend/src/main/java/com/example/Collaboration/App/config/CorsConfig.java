@@ -1,5 +1,6 @@
 package com.example.Collaboration.App.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -11,20 +12,15 @@ import java.util.Arrays;
 @Configuration
 public class CorsConfig {
 
+    @Value("${app.cors.allowed-origins}")
+    private String allowedOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        
-        // Allow frontend origins
-        configuration.setAllowedOrigins(Arrays.asList(
-            "http://localhost:5173",  // Vite dev server (default)
-            "http://localhost:5174",  // Vite dev server (alternative port)
-            "http://localhost:5175",  // Vite dev server (alternative port 2)
-            "http://localhost:3000",  // Create React App (if used)
-            "http://127.0.0.1:5173",  // Alternative localhost
-            "http://127.0.0.1:5174",  // Alternative localhost
-            "http://127.0.0.1:5175"   // Alternative localhost
-        ));
+
+        // Allow frontend origins (comma-separated list from app.cors.allowed-origins)
+        configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
         
         // Allow all HTTP methods
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
