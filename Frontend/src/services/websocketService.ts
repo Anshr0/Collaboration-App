@@ -64,7 +64,8 @@ export class WebSocketService {
           if (!SockJS) {
             throw new Error('SockJS not initialized');
           }
-          const sockjsUrl = `http://localhost:8080/ws-chat?token=${encodeURIComponent(token || '')}`;
+          const wsBaseUrl = import.meta.env.VITE_WS_BASE_URL || 'http://localhost:8080';
+          const sockjsUrl = `${wsBaseUrl}/ws-chat?token=${encodeURIComponent(token || '')}`;
           return new SockJS(sockjsUrl);
         },
         connectHeaders: {

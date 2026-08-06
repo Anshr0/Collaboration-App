@@ -14,6 +14,9 @@ import type { Editor } from '@tiptap/core';
 import { documentApi } from '../../services/documentApi';
 import type { DocumentCollaborationState } from '../../types/document';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
+const WS_BASE_URL = import.meta.env.VITE_WS_BASE_URL || 'http://localhost:8080';
+
 interface CollaborativeDocumentEditorProps {
   documentId: number;
   isReadOnly?: boolean;
@@ -117,17 +120,17 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
 
         // Check if backend is reachable before attempting WebSocket connection
         try {
-          const healthCheck = await fetch('http://localhost:8080/api/v1/auth/me', {
+          const healthCheck = await fetch(`${API_BASE_URL}/auth/me`, {
             headers: {
               'Authorization': `Bearer ${localStorage.getItem('accessToken')}`
             }
           });
-          
+
           if (!healthCheck.ok && healthCheck.status !== 401) {
             throw new Error(`Backend not reachable (HTTP ${healthCheck.status})`);
           }
         } catch {
-          throw new Error('Backend server not reachable - please ensure it\'s running on port 8080');
+          throw new Error('Backend server not reachable - please ensure it is running and accessible');
         }
 
         // Create STOMP client
@@ -137,7 +140,7 @@ const CollaborativeDocumentEditor: React.FC<CollaborativeDocumentEditorProps> = 
           throw new Error('No authentication token found');
         }
 
-        const wsUrl = `http://localhost:8080/ws-document?token=${encodeURIComponent(token)}`;
+        const wsUrl = `${WS_BASE_URL}/ws-document?token=${encodeURIComponent(token)}`;
         
         const socket = new SockJS(wsUrl);
         

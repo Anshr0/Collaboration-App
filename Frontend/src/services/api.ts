@@ -1,8 +1,8 @@
 import axios from 'axios';
 import type { LoginRequest, RegisterRequest, AuthResponse } from '../types/auth';
 
-// Base API URL - update this to match your backend
-const API_BASE_URL = 'http://localhost:8080/api/v1';
+// Base API URL - set VITE_API_BASE_URL in production (e.g. Vercel), defaults to local backend
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
 // Create axios instance
 const api = axios.create({
