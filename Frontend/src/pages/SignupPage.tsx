@@ -4,8 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { authApi, userApi } from '../services/api';
 import type { RegisterRequest } from '../types/auth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const SignupPage: React.FC = () => {
+  useDocumentTitle('Sign Up');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();

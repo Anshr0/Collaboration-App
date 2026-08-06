@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { userApi } from '../services/api';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const OAuth2CallbackPage: React.FC = () => {
+  useDocumentTitle('Signing In...');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 

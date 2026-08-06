@@ -5,8 +5,10 @@ import { workspaceApi } from '../services/workspaceApi';
 import { userApi } from '../services/api';
 import type { Invitation } from '../types/workspace';
 import type { User } from '../types/auth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const InvitationsPage: React.FC = () => {
+  useDocumentTitle('Invitations');
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

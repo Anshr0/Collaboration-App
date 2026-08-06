@@ -11,11 +11,13 @@ import InviteUserModal from '../components/workspace/InviteUserModal';
 import ChatRoom from '../components/workspace/ChatRoom';
 import DocumentList from '../components/document/DocumentList';
 import CreateDocumentModal from '../components/document/CreateDocumentModal';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const WorkspacePage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  useDocumentTitle(workspace?.name ?? 'Workspace');
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

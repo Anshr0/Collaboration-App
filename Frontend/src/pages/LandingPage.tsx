@@ -1,8 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+  useDocumentTitle('Collabify - Collaborate Seamlessly');
 
   const handleLogin = () => {
     navigate('/login');

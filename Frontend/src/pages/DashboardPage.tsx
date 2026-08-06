@@ -8,8 +8,10 @@ import { workspaceApi } from '../services/workspaceApi';
 import { userApi } from '../services/api';
 import type { Workspace } from '../types/workspace';
 import type { User } from '../types/auth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const DashboardPage: React.FC = () => {
+  useDocumentTitle('Dashboard');
   const navigate = useNavigate();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [recentWorkspaces, setRecentWorkspaces] = useState<Workspace[]>([]);

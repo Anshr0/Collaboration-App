@@ -5,6 +5,7 @@ import { documentApi } from '../services/documentApi';
 import { workspaceApi } from '../services/workspaceApi';
 import type { Document } from '../types/document';
 import type { WorkspaceMember } from '../types/workspace';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 interface WorkspaceInfo {
   id: number;
@@ -22,6 +23,7 @@ const DocumentPage: React.FC = () => {
 
   const [document, setDocument] = useState<Document | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
+  useDocumentTitle(document?.name ?? 'Document');
   const [userRole, setUserRole] = useState<'OWNER' | 'EDITOR' | 'VIEWER' | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

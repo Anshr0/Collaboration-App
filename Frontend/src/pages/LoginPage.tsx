@@ -4,8 +4,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { authApi, userApi } from '../services/api';
 import type { LoginRequest } from '../types/auth';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 const LoginPage: React.FC = () => {
+  useDocumentTitle('Sign In');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
